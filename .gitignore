@@ -1,0 +1,29 @@
+# Build outputs / firmware / device dumps — never commit
+out/
+manifests/
+*.img
+*.dtb
+*.cpio.gz
+*.tar.gz
+*.zip
+*.mbn
+*.mbn.*
+*.bin
+*.elf
+*.log
+logs/
+stock/
+firmware/
+
+# Local state
+.cache/
+__pycache__/
+*.pyc
+*.swp
+.DS_Store
+Thumbs.db
+NUL
+
+# Editor / tooling
+.vscode/
+.idea/
