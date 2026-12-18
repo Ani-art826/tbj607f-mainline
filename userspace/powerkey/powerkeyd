@@ -1,0 +1,316 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+# powerkeyd — Lenovo TB-J607F 电源键策略守护进程
+# 短按：切换屏幕熄灭/点亮（Mutter DisplayConfig.PowerSaveMode 0<->3，不锁屏、无需密码）
+# 长按：先确保亮屏，再通过 uinput 合成 KEY_POWER，触发 GNOME 原生关机/重启对话框
+# 物理 pm8941_pwrkey 由本进程 EVIOCGRAB 独占；音量键设备完全不碰。
+import errno
+import fcntl
+import os
+import select
+import signal
+import struct
+import subprocess
+import sys
+import time
+
+EV_SYN = 0
+EV_KEY = 1
+KEY_POWER = 116
+KEY_MAX = 0x2ff
+INPUT_EVENT = struct.Struct('llHHi')  # timeval(2*long) + type u16 + code u16 + value s32
+
+EVIOCGRAB = 0x40044590
+EVIOCGNAME = 0x81004506
+UI_DEV_CREATE = 0x5501
+UI_DEV_DESTROY = 0x5502
+UI_SET_EVBIT = 0x40045564
+UI_SET_KEYBIT = 0x40045565
+UI_DEV_SETUP = 0x405c5503
+UI_DEV_SETUP_FMT = 'HHHH80sI'
+UI_DEV_SETUP_SIZE = struct.calcsize(UI_DEV_SETUP_FMT)
+assert UI_DEV_SETUP_SIZE == 92, UI_DEV_SETUP_SIZE
+
+LONG_PRESS_SEC = 0.65
+UID = 1000
+RUNTIME_DIR = '/run/user/1000'
+BUS_ADDR = 'unix:path=/run/user/1000/bus'
+USER_ENV = [
+    'runuser', '-u', 'user', '--', 'env',
+    'XDG_RUNTIME_DIR=' + RUNTIME_DIR,
+    'DBUS_SESSION_BUS_ADDRESS=' + BUS_ADDR,
+]
+
+def log(msg):
+    print(time.strftime('%H:%M:%S ') + msg, flush=True)
+
+def eviocgbit(ev, size):
+    return (2 << 30) | (size << 16) | (ord('E') << 8) | (0x20 + ev)
+
+def find_pwrkey():
+    for path in sorted(os.listdir('/dev/input')):
+        if not path.startswith('event'):
+            continue
+        full = '/dev/input/' + path
+        try:
+            fd = os.open(full, os.O_RDONLY)
+        except OSError:
+            continue
+        try:
+            name_buf = bytearray(256)
+            fcntl.ioctl(fd, EVIOCGNAME, name_buf, True)
+            name = bytes(name_buf).split(b'\0', 1)[0].decode('utf-8', 'replace')
+            if 'pwrkey' not in name.lower():
+                continue
+            nbytes = (KEY_MAX + 8) // 8
+            bits = bytearray(nbytes)
+            fcntl.ioctl(fd, eviocgbit(EV_KEY, nbytes), bits, True)
+            if bits[KEY_POWER // 8] & (1 << (KEY_POWER % 8)):
+                os.close(fd)
+                return full, name
+        finally:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+    return None, None
+
+def run_as_user(args, timeout=3):
+    try:
+        p = subprocess.run(USER_ENV + args, stdout=subprocess.PIPE,
+                           stderr=subprocess.PIPE, timeout=timeout, text=True)
+        return p.returncode, p.stdout.strip(), p.stderr.strip()
+    except Exception as e:
+        return 1, '', str(e)
+
+def get_powersave():
+    rc, out, err = run_as_user([
+        'gdbus', 'call', '--session',
+        '--dest', 'org.gnome.Mutter.DisplayConfig',
+        '--object-path', '/org/gnome/Mutter/DisplayConfig',
+        '--method', 'org.freedesktop.DBus.Properties.Get',
+        'org.gnome.Mutter.DisplayConfig', 'PowerSaveMode'])
+    if rc != 0:
+        log('get PowerSaveMode failed: rc=%d %s' % (rc, err))
+        return None
+    # 输出形如 (<0>,)
+    import re
+    m = re.search(r'<(-?\d+)>', out)
+    if not m:
+        log('get PowerSaveMode parse failed: %r' % out)
+        return None
+    return int(m.group(1))
+
+def set_powersave(mode):
+    rc, out, err = run_as_user([
+        'gdbus', 'call', '--session',
+        '--dest', 'org.gnome.Mutter.DisplayConfig',
+        '--object-path', '/org/gnome/Mutter/DisplayConfig',
+        '--method', 'org.freedesktop.DBus.Properties.Set',
+        'org.gnome.Mutter.DisplayConfig', 'PowerSaveMode',
+        '<int32 %d>' % mode])
+    if rc != 0:
+        log('set PowerSaveMode=%d failed: rc=%d %s' % (mode, rc, err))
+        return False
+    return True
+
+class VirtualPowerKey:
+    def __init__(self):
+        self.fd = None
+        try:
+            fd = os.open('/dev/uinput', os.O_WRONLY | os.O_NONBLOCK)
+            fcntl.ioctl(fd, UI_SET_EVBIT, EV_KEY)
+            fcntl.ioctl(fd, UI_SET_KEYBIT, KEY_POWER)
+            setup = struct.pack(UI_DEV_SETUP_FMT, 0x03, 0x1234, 0x5678, 1,
+                                b'powerkeyd virtual power', 0)
+            fcntl.ioctl(fd, UI_DEV_SETUP, setup)
+            fcntl.ioctl(fd, UI_DEV_CREATE)
+            time.sleep(0.2)
+            self.fd = fd
+            log('uinput virtual power key created')
+        except Exception as e:
+            if self.fd is not None:
+                os.close(self.fd)
+                self.fd = None
+            log('uinput init failed: %s' % e)
+
+    def emit_power(self):
+        if self.fd is None:
+            log('emit_power: uinput not available')
+            return False
+        def ev(t, c, v):
+            now = time.time()
+            sec = int(now)
+            usec = int((now - sec) * 1e6)
+            os.write(self.fd, INPUT_EVENT.pack(sec, usec, t, c, v))
+        try:
+            ev(EV_KEY, KEY_POWER, 1)
+            ev(EV_SYN, 0, 0)
+            time.sleep(0.06)
+            ev(EV_KEY, KEY_POWER, 0)
+            ev(EV_SYN, 0, 0)
+            return True
+        except Exception as e:
+            log('emit_power failed: %s' % e)
+            return False
+
+    def close(self):
+        if self.fd is not None:
+            try:
+                fcntl.ioctl(self.fd, UI_DEV_DESTROY)
+            except Exception:
+                pass
+            os.close(self.fd)
+            self.fd = None
+
+def suspend_offset():
+    try:
+        with open('/proc/uptime') as f:
+            up = float(f.read().split()[0])
+        return up - time.monotonic()
+    except Exception:
+        return None
+
+def main():
+    dev = os.environ.get('POWERKEYD_DEV')
+    if dev:
+        name = 'override'
+    else:
+        dev, name = find_pwrkey()
+    if not dev:
+        log('power key device not found')
+        return 1
+    log('found %s (%s), grabbing' % (dev, name))
+    fd = os.open(dev, os.O_RDONLY)
+    try:
+        fcntl.ioctl(fd, EVIOCGRAB, struct.pack('i', 1))
+    except Exception as e:
+        log('EVIOCGRAB failed: %s' % e)
+        os.close(fd)
+        return 1
+
+    vk = VirtualPowerKey()
+    stop = [False]
+    def on_signal(signum, frame):
+        stop[0] = True
+    signal.signal(signal.SIGTERM, on_signal)
+    signal.signal(signal.SIGINT, on_signal)
+    signal.signal(signal.SIGHUP, on_signal)
+    # PEP475 会让 select 在信号后自动重启，加入 wakeup pipe 保证 SIGTERM 能立即退出
+    wake_r, wake_w = os.pipe()
+    os.set_blocking(wake_r, False)
+    os.set_blocking(wake_w, False)
+    signal.set_wakeup_fd(wake_w)
+
+    pressed = False
+    press_t = 0.0
+    long_fired = False
+    last_off = suspend_offset()
+    just_resumed = [False]
+
+    def do_short():
+        cur = get_powersave()
+        if cur is None:
+            return
+        if just_resumed[0]:
+            if cur != 0:
+                log('resume wake: PowerSaveMode %d -> 0' % cur)
+                set_powersave(0)
+            just_resumed[0] = False
+            return
+        if cur == 0:
+            log('short press: screen off (PowerSaveMode 0 -> 3)')
+            set_powersave(3)
+        else:
+            log('short press: screen on (PowerSaveMode %d -> 0)' % cur)
+            set_powersave(0)
+
+    def do_long():
+        just_resumed[0] = False
+        cur = get_powersave()
+        if cur is not None and cur != 0:
+            log('long press: wake display first (PowerSaveMode %d -> 0)' % cur)
+            set_powersave(0)
+            time.sleep(0.15)
+        log('long press: emit KEY_POWER for GNOME power dialog')
+        vk.emit_power()
+
+    while not stop[0]:
+        timeout = None
+        if pressed and not long_fired:
+            timeout = max(0.0, LONG_PRESS_SEC - (time.monotonic() - press_t))
+        try:
+            r, _, _ = select.select([fd, wake_r], [], [], timeout)
+        except InterruptedError:
+            continue
+        except OSError as e:
+            if e.errno == errno.EINTR:
+                continue
+            raise
+        if wake_r in r:
+            try:
+                while os.read(wake_r, 64):
+                    pass
+            except BlockingIOError:
+                pass
+            if stop[0]:
+                break
+
+        now = time.monotonic()
+        off = suspend_offset()
+        if off is not None:
+            if last_off is not None and off - last_off > 2.0:
+                just_resumed[0] = True
+                log('suspend resume detected (+%.1fs)' % (off - last_off))
+            last_off = off
+
+        if fd in r:
+            try:
+                data = os.read(fd, INPUT_EVENT.size * 64)
+            except BlockingIOError:
+                data = b''
+            for i in range(0, len(data) - INPUT_EVENT.size + 1, INPUT_EVENT.size):
+                _sec, _usec, typ, code, val = INPUT_EVENT.unpack_from(data, i)
+                if typ != EV_KEY or code != KEY_POWER:
+                    continue
+                if val == 1:
+                    if not pressed:
+                        pressed = True
+                        press_t = time.monotonic()
+                        long_fired = False
+                elif val == 0:
+                    if pressed:
+                        held = time.monotonic() - press_t
+                        if not long_fired and held >= LONG_PRESS_SEC:
+                            long_fired = True
+                            do_long()
+                        elif not long_fired:
+                            do_short()
+                        pressed = False
+                        long_fired = False
+                elif val == 2:
+                    continue
+        if pressed and not long_fired and (now - press_t) >= LONG_PRESS_SEC:
+            long_fired = True
+            do_long()
+
+    try:
+        signal.set_wakeup_fd(-1)
+    except Exception:
+        pass
+    for p in (wake_r, wake_w):
+        try:
+            os.close(p)
+        except OSError:
+            pass
+
+    try:
+        fcntl.ioctl(fd, EVIOCGRAB, struct.pack('i', 0))
+    except Exception:
+        pass
+    os.close(fd)
+    vk.close()
+    return 0
+
+if __name__ == '__main__':
+    sys.exit(main())

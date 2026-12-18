@@ -1,0 +1,6 @@
+id=tbj-linux
+name=TBJ607F Linux Boot Switch
+version=1.0
+versionCode=1
+author=workbuddy
+description=Install the mainline Linux boot image into boot_a and reboot (TB-J607F). Action writes \$MODDIR/boot-linux.img to /dev/block/by-name/boot_a after sha256 check. Use Linux side /usr/local/sbin/tbj-android to restore Android.

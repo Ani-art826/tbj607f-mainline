@@ -1,0 +1,5 @@
+# TBJ607F: 隐藏内部 UFS 全部分区卷（Android/固件/旧根等），使「文件」只显示外接 USB 存储
+# 依据：内部 UFS 各 LUN 的 ID_PATH=platform-1d84000.ufshc-scsi-0:0:0:N（N=0..5；LUN4=固件/旧根，LUN0=Android/linuxroot2）
+# 外接 USB 存储走 xhci/usb 的 ID_PATH，不匹配本规则，仍可见可挂载（user 已免密）。
+# 2026-12-18
+SUBSYSTEM=="block", ENV{DEVTYPE}=="partition", ENV{ID_PATH}=="platform-1d84000.ufshc-scsi-0:0:0:*", ENV{UDISKS_IGNORE}="1"

@@ -1,0 +1,12 @@
+[Unit]
+Description=TB-J607F firmware/modem (rmtfs+tqftpserv) + WiFi bring-up
+After=local-fs.target systemd-udevd.service
+Before=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/tbj-net.sh
+
+[Install]
+WantedBy=multi-user.target

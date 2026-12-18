@@ -1,0 +1,15 @@
+[Unit]
+Description=TB-J607F power key daemon (short: screen toggle, long: GNOME power dialog)
+After=systemd-user-sessions.service user@1000.service systemd-udev-settle.service
+
+[Service]
+Type=simple
+ExecStartPre=/bin/sh -c 'i=0; while [ ! -e /dev/uinput ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done; test -e /dev/uinput'
+ExecStart=/usr/local/bin/powerkeyd
+Restart=always
+RestartSec=2
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

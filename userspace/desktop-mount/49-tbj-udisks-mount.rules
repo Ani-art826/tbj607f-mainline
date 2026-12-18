@@ -1,0 +1,19 @@
+/* TBJ607F: 允许本地账号 user 免密挂载/卸载/弹出 udisks2 卷（2026-12-18）
+ * 目的：Nautilus 点击卷不再走 polkit 密码对话框（此前点击卷→提示不可挂载→桌面卡死）。
+ * 只对 subject.user == "user" 生效；其它用户/进程不受影响。
+ */
+polkit.addRule(function(action, subject) {
+    var ids = [
+        "org.freedesktop.udisks2.filesystem-mount",
+        "org.freedesktop.udisks2.filesystem-mount-system",
+        "org.freedesktop.udisks2.filesystem-mount-other-seat",
+        "org.freedesktop.udisks2.filesystem-mount-other-user",
+        "org.freedesktop.udisks2.filesystem-unmount-others",
+        "org.freedesktop.udisks2.eject-media",
+        "org.freedesktop.udisks2.eject-media-system",
+        "org.freedesktop.udisks2.eject-media-other-seat"
+    ];
+    if (subject.user == "user" && ids.indexOf(action.id) >= 0) {
+        return polkit.Result.YES;
+    }
+});
