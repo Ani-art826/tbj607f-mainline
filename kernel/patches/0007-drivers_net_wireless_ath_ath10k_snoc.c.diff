@@ -1,0 +1,30 @@
+--- a/drivers/net/wireless/ath/ath10k/snoc.c
++++ b/drivers/net/wireless/ath/ath10k/snoc.c
+@@ -1832,6 +1832,27 @@
+ 	if (ret < 0)
+ 		goto err_free_irq;
+ 
++	/* TB-J607F V3-05: 显式设定 WCN3990 五路供电电压。主线驱动只 enable 不设压，
++	 * 依赖 bootloader 的 RPMh 遗留状态不可靠；电压取 vendor DT 区间内可支持值。
++	 */
++	{
++		static const int tbj_vreg_uv[] = {
++			800000,		/* vdd-0.8-cx-mx (pm6350 l4)   */
++			1800000,	/* vdd-1.8-xo    (pm6350 l7)   */
++			1304000,	/* vdd-1.3-rfa   (pm6150l l2)  */
++			3312000,	/* vdd-3.3-ch0   (pm6150l l10) */
++			3312000,	/* vdd-3.3-ch1   (pm6150l l11) */
++		};
++
++		for (i = 0; i < ar_snoc->num_vregs && i < ARRAY_SIZE(tbj_vreg_uv); i++) {
++			ret = regulator_set_voltage(ar_snoc->vregs[i].consumer,
++						    tbj_vreg_uv[i], tbj_vreg_uv[i]);
++			if (ret)
++				ath10k_warn(ar, "TBJ: set voltage %s=%duV failed: %d\n",
++					    ath10k_regulators[i], tbj_vreg_uv[i], ret);
++		}
++	}
++
+ 	ar_snoc->num_clks = ARRAY_SIZE(ath10k_clocks);
+ 	ar_snoc->clks = devm_kcalloc(&pdev->dev, ar_snoc->num_clks,
+ 				     sizeof(*ar_snoc->clks), GFP_KERNEL);

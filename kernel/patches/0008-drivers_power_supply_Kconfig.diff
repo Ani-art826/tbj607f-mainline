@@ -1,0 +1,16 @@
+--- a/drivers/power/supply/Kconfig
++++ b/drivers/power/supply/Kconfig
+@@ -1202,4 +1202,13 @@
+ 
+ 	  Say Y or M here if you have an Apple Silicon based Mac.
+ 
++
++config CHARGER_QCOM_SMB5
++	tristate "Qualcomm PM7250B SMB5 charger read-only probe (TB-J607F bring-up)"
++	depends on MFD_SPMI_PMIC
++	help
++	  Minimal read-only driver for the Qualcomm SMB5 charger found in
++	  PM7250B. It dumps the charger registers at probe time and exposes
++	  a read-only power_supply device; it never writes charger registers.
++
+ endif # POWER_SUPPLY

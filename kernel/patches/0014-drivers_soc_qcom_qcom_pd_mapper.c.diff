@@ -1,0 +1,12 @@
+--- a/drivers/soc/qcom/qcom_pd_mapper.c
++++ b/drivers/soc/qcom/qcom_pd_mapper.c
+@@ -653,6 +653,9 @@
+ 	{ .compatible = "qcom,sm4250", .data = sm6115_domains, },
+ 	{ .compatible = "qcom,sm6115", .data = sm6115_domains, },
+ 	{ .compatible = "qcom,sm6350", .data = sm6350_domains, },
++	/* TB-J607F V3-05: ABL 改写根 compatible 为 qcom,lagoon-mtp/qcom,lagoon（同 sm6350/sm7225） */
++	{ .compatible = "qcom,lagoon-mtp", .data = sm6350_domains, },
++	{ .compatible = "qcom,lagoon", .data = sm6350_domains, },
+ 	{ .compatible = "qcom,sm7150", .data = sm7150_domains, },
+ 	{ .compatible = "qcom,sm7225", .data = sm6350_domains, },
+ 	{ .compatible = "qcom,sm7325", .data = sc7280_domains, },

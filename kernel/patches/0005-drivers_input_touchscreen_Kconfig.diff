@@ -1,0 +1,15 @@
+--- a/drivers/input/touchscreen/Kconfig
++++ b/drivers/input/touchscreen/Kconfig
+@@ -1414,4 +1414,12 @@
+ 	  To compile this driver as a module, choose M here: the
+ 	  module will be called himax_hx83112b.
+ 
++
++config TOUCHSCREEN_HIMAX_HX83102E
++	tristate "Himax HX83102E SPI touchscreen (zero-flash)"
++	depends on SPI
++	help
++	  Say Y here to enable support for the Himax HX83102E in-cell touch
++	  controller, which has no flash and is loaded over SPI at probe.
++
+ endif

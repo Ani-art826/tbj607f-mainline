@@ -1,0 +1,17 @@
+--- a/drivers/video/backlight/Kconfig
++++ b/drivers/video/backlight/Kconfig
+@@ -529,6 +529,14 @@
+ 	  If you have a LCD backlight adjustable by LED class driver, say Y
+ 	  to enable this driver.
+ 
++
++config BACKLIGHT_SGM_BL
++	tristate "SGMICRO SGM37603/37604 I2C WLED backlight"
++	depends on I2C && BACKLIGHT_CLASS_DEVICE
++	help
++	  Say Y here to enable the backlight driver for SGMICRO SGM37603 /
++	  SGM37604 I2C white LED drivers (12-bit brightness via regs 0x19/0x1a).
++
+ endif # BACKLIGHT_CLASS_DEVICE
+ 
+ endmenu

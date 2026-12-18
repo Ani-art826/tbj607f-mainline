@@ -1,0 +1,82 @@
+--- drivers/media/platform/qcom/venus/venc.c.pre9	2026-12-18 16:22:28.176685800 +0800
++++ drivers/media/platform/qcom/venus/venc.c	2026-12-18 16:22:28.296685800 +0800
+@@ -273,23 +273,26 @@
+ 	if (f->type == V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE) {
+ 		inst->out_width = format.fmt.pix_mp.width;
+ 		inst->out_height = format.fmt.pix_mp.height;
++		/*
++		 * Preserve the requested (pre-128/32-alignment) frame size as the
++		 * default coded/crop size.  Userspace may narrow it further with
++		 * VIDIOC_S_SELECTION, but encoders such as ffmpeg do not set a crop
++		 * rectangle; without this the OUTPUT FRAME_SIZE sent to the firmware
++		 * would be rounded up to the 32-line aligned input size (720->736),
++		 * which Venus IRIS2 firmware rejects (Err_Fatal 9338).
++		 */
++		inst->width = ALIGN(clamp(orig_pixmp.width,
++					  frame_width_min(inst),
++					  frame_width_max(inst)), 2);
++		inst->height = ALIGN(clamp(orig_pixmp.height,
++					   frame_height_min(inst),
++					   frame_height_max(inst)), 2);
+ 		inst->colorspace = pixmp->colorspace;
+ 		inst->ycbcr_enc = pixmp->ycbcr_enc;
+ 		inst->quantization = pixmp->quantization;
+ 		inst->xfer_func = pixmp->xfer_func;
+ 	}
+ 
+-	memset(&format, 0, sizeof(format));
+-
+-	format.type = V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE;
+-	format.fmt.pix_mp.pixelformat = pixfmt_cap;
+-	format.fmt.pix_mp.width = orig_pixmp.width;
+-	format.fmt.pix_mp.height = orig_pixmp.height;
+-	venc_try_fmt_common(inst, &format);
+-
+-	inst->width = format.fmt.pix_mp.width;
+-	inst->height = format.fmt.pix_mp.height;
+-
+ 	if (f->type == V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE)
+ 		inst->fmt_out = fmt;
+ 	else if (f->type == V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE) {
+@@ -1067,12 +1070,8 @@
+ 		return ret;
+ 
+ 	if (!(venus_dbg_quirk & 0x1)) {
+-		if (venus_dbg_quirk & 0x8000)
+-			ret = venus_helper_set_stride(inst, inst->width,
+-						      inst->height);
+-		else
+-			ret = venus_helper_set_stride(inst, inst->out_width,
+-						      inst->out_height);
++		ret = venus_helper_set_stride(inst, inst->out_width,
++					      inst->out_height);
+ 		if (ret)
+ 			goto deinit;
+ 	}
+@@ -1098,12 +1097,8 @@
+ 			goto deinit;
+ 	}
+ 
+-	if (venus_dbg_quirk & 0x4000)
+-		ret = venus_helper_set_input_resolution(inst, inst->out_width,
+-							inst->out_height);
+-	else
+-		ret = venus_helper_set_input_resolution(inst, inst->width,
+-							inst->height);
++	ret = venus_helper_set_input_resolution(inst, inst->out_width,
++						inst->out_height);
+ 	if (ret)
+ 		goto deinit;
+ 
+@@ -1513,9 +1508,9 @@
+ 	inst->fmt_cap = &venc_formats[VENUS_FMT_H264];
+ 	inst->fmt_out = &venc_formats[VENUS_FMT_NV12];
+ 	inst->width = 1280;
+-	inst->height = ALIGN(720, 32);
++	inst->height = 720;
+ 	inst->out_width = 1280;
+-	inst->out_height = 720;
++	inst->out_height = ALIGN(720, 32);
+ 	inst->fps = 15;
+ 	inst->timeperframe.numerator = 1;
+ 	inst->timeperframe.denominator = 15;

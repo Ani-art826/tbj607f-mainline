@@ -1,0 +1,13 @@
+--- a/drivers/soc/qcom/ubwc_config.c
++++ b/drivers/soc/qcom/ubwc_config.c
+@@ -151,6 +151,10 @@
+ 	{ .compatible = "qcom,sm6115", .data = &ubwc_1_0_hbb14, },
+ 	{ .compatible = "qcom,sm6125", .data = &ubwc_1_0_hbb14, },
+ 	{ .compatible = "qcom,sm6150", .data = &ubwc_2_0_hbb14, },
++	/* TB-J607F: ABL 运行态根 compatible 改写为 qcom,lagoon-mtp/qcom,lagoon；
++	 * 7.3 起 sm6350/sm7225 用 ubwc_2_0_hbb14（= 旧 sm6350_data 的 enc 2.0/hbb14），补同款映射 */
++	{ .compatible = "qcom,lagoon-mtp", .data = &ubwc_2_0_hbb14, },
++	{ .compatible = "qcom,lagoon", .data = &ubwc_2_0_hbb14, },
+ 	{ .compatible = "qcom,sm6350", .data = &ubwc_2_0_hbb14, },
+ 	{ .compatible = "qcom,sm6375", .data = &ubwc_2_0_hbb14, },
+ 	{ .compatible = "qcom,sm7125", .data = &ubwc_2_0_hbb14, },

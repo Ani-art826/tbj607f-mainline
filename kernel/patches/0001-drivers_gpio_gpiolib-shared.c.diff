@@ -1,0 +1,17 @@
+--- a/drivers/gpio/gpiolib-shared.c
++++ b/drivers/gpio/gpiolib-shared.c
+@@ -147,6 +147,14 @@
+ 		return true;
+ 
+ 	/*
++	 * Qualcomm ABL dtbo merge leaves placeholder nodes under
++	 * /__dtbo_dummies. They are not real devices and lack
++	 * #gpio-cells; skip the whole subtree.
++	 */
++	if (of_node_name_eq(node, "__dtbo_dummies"))
++		return true;
++
++	/*
+ 	 * GPIO hogs have a "gpios" property which is not a phandle and can't
+ 	 * possibly refer to a shared GPIO.
+ 	 */

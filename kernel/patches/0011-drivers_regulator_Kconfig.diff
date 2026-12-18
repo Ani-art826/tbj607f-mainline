@@ -1,0 +1,16 @@
+--- a/drivers/regulator/Kconfig
++++ b/drivers/regulator/Kconfig
+@@ -1897,4 +1897,13 @@
+ 	  boost regulator and IBB can be used as a negative boost regulator
+ 	  for LCD display panel.
+ 
++
++config REGULATOR_QPNP_LCDB
++	tristate "Qualcomm QPNP LCDB regulator"
++	depends on REGULATOR && SPMI
++	help
++	  This driver supports the QPNP LCDB module found on Qualcomm
++	  PM6150L/PM660L/PMI632 PMICs, exposing its positive (ldo) and
++	  negative (ncp) LCD bias outputs as child regulators.
++
+ endif

@@ -1,0 +1,1358 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/*
+ * Lenovo Xiaoxin Pad Plus 2021 (TB-J607F) — V4-01（7.3.9 移植）: mainline 风格板级 DTS。
+ * 基线：work/dts/sm7225-lenovo-tb-j607f-v3-30.dts（V3-33 / 6.19.14）；7.3.9 适配见 work/v338/port-notes.md 阶段 C。
+ *
+ *  - sm7225.dtsi（= sm6350.dtsi）+ pm6150l/pm6350/pm7250b/pmk8350 dtsi
+ *  - regulators-0/1 整块搬自 sm7225-fairphone-fp4.dts（pm6350 "a" + pm6150l "e"）
+ *  - /memory@80000000 覆盖为 TB-J607F 实测 3 段（6GB）
+ *  - chosen/framebuffer0：V1-04/V2-01 验证过的 simpledrm 通道（1200x2000 @ 0xa0000000）
+ *  - ufs_mem_hc / ufs_mem_phy 供给照 fp4（vendor deferred 行显示本机 ufshc 也等 ldoa22）
+ *  - 由 scripts/mk_hybrid_dts.py 追加假节点与符号表后再编译（scripts/mk_hybrid_dts.py）（不加 -@）
+ */
+/dts-v1/;
+
+/* PMIC SID（照 fp4；TB-J607F 若 SPMI 不同再改） */
+#define PM7250B_SID 2
+#define PM7250B_SID1 3
+#define PMK8350_SID 6
+
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/input/input.h>
+#include <dt-bindings/pinctrl/qcom,pmic-gpio.h>
+#include <dt-bindings/regulator/qcom,rpmh-regulator.h>
+#include <dt-bindings/sound/qcom,q6asm.h>
+#include <dt-bindings/clock/qcom,sm6350-videocc.h>
+#include <dt-bindings/interconnect/qcom,icc.h>
+#include <dt-bindings/interconnect/qcom,sm6350.h>
+#include <dt-bindings/power/qcom,rpmhpd.h>
+#include "sm7225.dtsi"
+#include "pm6150l.dtsi"
+#include "pm6350.dtsi"
+#include "pm7250b.dtsi"
+#include "pmk8350.dtsi"
+
+/ {
+	model = "Lenovo Xiaoxin Pad Plus 2021 (TB-J607F) V2-03";
+	compatible = "lenovo,tb-j607f", "qcom,sm7225";
+
+	/* ABL 按 msm-id/board-id 选 FDT（沿用 V1 验证值） */
+	qcom,msm-id = <0x1b2 0x10000 0x1cb 0x10000>;
+	qcom,board-id = <0x00 0x00>;
+
+	chosen {
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+
+		stdout-path = "framebuffer0";
+
+		framebuffer0: framebuffer@a0000000 {
+			compatible = "simple-framebuffer";
+			reg = <0x0 0xa0000000 0x0 (1200 * 2000 * 4)>;
+			width = <1200>;
+			height = <2000>;
+			stride = <(1200 * 4)>;
+			format = "a8r8g8b8";
+		};
+	};
+};
+
+/* TB-J607F 实测内存 3 段（6GB），覆盖 sm6350.dtsi 占位 */
+&{/memory@80000000} {
+	device_type = "memory";
+	reg = <0x0 0x80000000 0x0 0x3cc00000>,
+	      <0x0 0xc0000000 0x0 0x40000000>,
+	      <0x1 0x00000000 0x1 0x00000000>;
+};
+
+&apps_rsc {
+	regulators-0 {
+		compatible = "qcom,pm6350-rpmh-regulators";
+		qcom,pmic-id = "a";
+
+		vreg_s1a: smps1 {
+			regulator-name = "vreg_s1a";
+			regulator-min-microvolt = <1000000>;
+			regulator-max-microvolt = <1200000>;
+		};
+
+		vreg_s2a: smps2 {
+			regulator-name = "vreg_s2a";
+			regulator-min-microvolt = <1503000>;
+			regulator-max-microvolt = <2048000>;
+		};
+
+		vreg_l2a: ldo2 {
+			regulator-name = "vreg_l2a";
+			regulator-min-microvolt = <1503000>;
+			regulator-max-microvolt = <1980000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+		};
+
+		vreg_l3a: ldo3 {
+			regulator-name = "vreg_l3a";
+			regulator-min-microvolt = <2700000>;
+			regulator-max-microvolt = <3300000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+		};
+
+		vreg_l4a: ldo4 {
+			regulator-name = "vreg_l4a";
+			regulator-min-microvolt = <352000>;
+			regulator-max-microvolt = <801000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+		};
+
+		vreg_l5a: ldo5 {
+			regulator-name = "vreg_l5a";
+			regulator-min-microvolt = <1503000>;
+			regulator-max-microvolt = <1980000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+		};
+
+		vreg_l6a: ldo6 {
+			regulator-name = "vreg_l6a";
+			regulator-min-microvolt = <1710000>;
+			regulator-max-microvolt = <3544000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+		};
+
+		vreg_l7a: ldo7 {
+			regulator-name = "vreg_l7a";
+			regulator-min-microvolt = <1620000>;
+			regulator-max-microvolt = <1980000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+		};
+
+		vreg_l8a: ldo8 {
+			regulator-name = "vreg_l8a";
+			regulator-min-microvolt = <2800000>;
+			regulator-max-microvolt = <2800000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+		};
+
+		vreg_l9a: ldo9 {
+			regulator-name = "vreg_l9a";
+			regulator-min-microvolt = <1650000>;
+			regulator-max-microvolt = <3401000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+		};
+
+		vreg_l11a: ldo11 {
+			regulator-name = "vreg_l11a";
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <2000000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+		};
+
+		vreg_l12a: ldo12 {
+			regulator-name = "vreg_l12a";
+			regulator-min-microvolt = <1620000>;
+			regulator-max-microvolt = <1980000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+		};
+
+		vreg_l13a: ldo13 {
+			regulator-name = "vreg_l13a";
+			regulator-min-microvolt = <570000>;
+			regulator-max-microvolt = <650000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+		};
+
+		vreg_l14a: ldo14 {
+			regulator-name = "vreg_l14a";
+			regulator-min-microvolt = <1700000>;
+			regulator-max-microvolt = <1900000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+		};
+
+		vreg_l15a: ldo15 {
+			regulator-name = "vreg_l15a";
+			regulator-min-microvolt = <1100000>;
+			regulator-max-microvolt = <1305000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+		};
+
+		vreg_l16a: ldo16 {
+			regulator-name = "vreg_l16a";
+			regulator-min-microvolt = <830000>;
+			regulator-max-microvolt = <921000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+		};
+
+		vreg_l18a: ldo18 {
+			regulator-name = "vreg_l18a";
+			regulator-min-microvolt = <788000>;
+			regulator-max-microvolt = <1049000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+		};
+
+		vreg_l19a: ldo19 {
+			regulator-name = "vreg_l19a";
+			regulator-min-microvolt = <1080000>;
+			regulator-max-microvolt = <1305000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+		};
+
+		vreg_l20a: ldo20 {
+			regulator-name = "vreg_l20a";
+			regulator-min-microvolt = <530000>;
+			regulator-max-microvolt = <801000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+		};
+
+		vreg_l21a: ldo21 {
+			regulator-name = "vreg_l21a";
+			regulator-min-microvolt = <751000>;
+			regulator-max-microvolt = <825000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+		};
+
+		vreg_l22a: ldo22 {
+			regulator-name = "vreg_l22a";
+			regulator-min-microvolt = <1080000>;
+			regulator-max-microvolt = <1305000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+		};
+	};
+
+	regulators-1 {
+		compatible = "qcom,pm6150l-rpmh-regulators";
+		qcom,pmic-id = "e";
+
+		vreg_s8e: smps8 {
+			regulator-name = "vreg_s8e";
+			regulator-min-microvolt = <313000>;
+			regulator-max-microvolt = <1395000>;
+		};
+
+		vreg_l1e: ldo1 {
+			regulator-name = "vreg_l1e";
+			regulator-min-microvolt = <1620000>;
+			regulator-max-microvolt = <1980000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+		};
+
+		vreg_l2e: ldo2 {
+			regulator-name = "vreg_l2e";
+			regulator-min-microvolt = <1170000>;
+			regulator-max-microvolt = <1305000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+		};
+
+		vreg_l3e: ldo3 {
+			regulator-name = "vreg_l3e";
+			regulator-min-microvolt = <1100000>;
+			regulator-max-microvolt = <1299000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+		};
+
+		vreg_l4e: ldo4 {
+			regulator-name = "vreg_l4e";
+			regulator-min-microvolt = <1620000>;
+			regulator-max-microvolt = <3300000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+		};
+
+		vreg_l5e: ldo5 {
+			regulator-name = "vreg_l5e";
+			regulator-min-microvolt = <1620000>;
+			regulator-max-microvolt = <3300000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+		};
+
+		vreg_l6e: ldo6 {
+			regulator-name = "vreg_l6e";
+			regulator-min-microvolt = <1700000>;
+			regulator-max-microvolt = <2950000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+			regulator-allow-set-load;
+			regulator-allowed-modes = <RPMH_REGULATOR_MODE_LPM
+						   RPMH_REGULATOR_MODE_HPM>;
+		};
+
+		vreg_l7e: ldo7 {
+			regulator-name = "vreg_l7e";
+			regulator-min-microvolt = <2700000>;
+			regulator-max-microvolt = <3544000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+		};
+
+		vreg_l8e: ldo8 {
+			regulator-name = "vreg_l8e";
+			regulator-min-microvolt = <1620000>;
+			regulator-max-microvolt = <2000000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+		};
+
+		vreg_l9e: ldo9 {
+			regulator-name = "vreg_l9e";
+			regulator-min-microvolt = <2700000>;
+			regulator-max-microvolt = <2960000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+			regulator-allow-set-load;
+			regulator-allowed-modes = <RPMH_REGULATOR_MODE_LPM
+						   RPMH_REGULATOR_MODE_HPM>;
+		};
+
+		vreg_l10e: ldo10 {
+			regulator-name = "vreg_l10e";
+			regulator-min-microvolt = <3000000>;
+			regulator-max-microvolt = <3401000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+		};
+
+		vreg_l11e: ldo11 {
+			regulator-name = "vreg_l11e";
+			regulator-min-microvolt = <3000000>;
+			regulator-max-microvolt = <3401000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
+		};
+
+		vreg_bob: bob {
+			regulator-name = "vreg_bob";
+			regulator-min-microvolt = <1620000>;
+			regulator-max-microvolt = <5492000>;
+			regulator-initial-mode = <RPMH_REGULATOR_MODE_AUTO>;
+			regulator-allow-bypass;
+		};
+	};
+};
+
+
+/* ---- UFS（V2-03 目标：ufshc/ufs_phy 探测成功 → 分区表进 /dev） ---- */
+&ufs_mem_hc {
+	reset-gpios = <&tlmm 156 GPIO_ACTIVE_LOW>;
+
+	vcc-supply = <&vreg_l7e>;
+	vcc-max-microamp = <800000>;
+	vccq2-supply = <&vreg_l12a>;
+	vccq2-max-microamp = <800000>;
+
+	status = "okay";
+};
+
+&ufs_mem_phy {
+	vdda-phy-supply = <&vreg_l18a>;
+	vdda-pll-supply = <&vreg_l22a>;
+
+	status = "okay";
+};
+
+
+/* ---- V4-23 USB OTG / Type-C（有线数字耳机；原 V2-06 为 peripheral gadget）：
+ * 恢复 usb-role-switch + dr_mode=otg，role switch 由 pm7250b_typec（TCPM）提供，
+ * HS/SS 端点接 connector port@0/1（照 sm7225-fairphone-fp4.dts）。
+ * 供给照 fp4（rpmh vreg）：hsphy: vdd=l18a, vdda-pll=l2a, vdda-phy-dpdm=l3a；
+ * qmpphy: vdda-phy=l16a, vdda-pll=l22a。
+ */
+&usb_1 {
+	status = "okay";
+};
+
+&usb_1_dwc3 {
+	dr_mode = "otg";
+	maximum-speed = "super-speed";
+};
+
+&usb_1_hsphy {
+	vdd-supply = <&vreg_l18a>;
+	vdda-pll-supply = <&vreg_l2a>;
+	vdda-phy-dpdm-supply = <&vreg_l3a>;
+
+	status = "okay";
+};
+
+&usb_1_qmpphy {
+	/* V4-01（7.3 fp4 修正 + vendor stock DT 复核：ssphy vdd=pm6350_l16 0.88V / core=pm6350_l22 1.2V）：
+	 * 6.19 时照旧 fp4 写反（phy=l22a, pll=l16a）；7.3 fp4/lena 均为 phy=l16a, pll=l22a。 */
+	vdda-phy-supply = <&vreg_l16a>;
+	vdda-pll-supply = <&vreg_l22a>;
+
+	status = "okay";
+};
+
+
+/* ---- V2-07 显示：DRM_MSM + mdss/dsi0/dsi_phy + himax boe 面板（1200x2000@60）
+ * V3-03：面板三路供电改真实稳压器（vendor 运行态 DT 映射）：
+ *  - vddio 1.8V : pm6150l LDO1 (RPMh ldoe1) = vreg_l1e（固定 1.8V）
+ *  - avdd  +5.8V: pm6150l LCDB ldo (SPMI USID5 0xec00) = lcdb_ldo
+ *  - avee  -5.8V: pm6150l LCDB ncp (SPMI USID5 0xec00) = lcdb_ncp
+ * 原三路 regulator-fixed dummy 已删除。
+ */
+
+&mdss {
+	status = "okay";
+};
+
+&mdss_dsi0 {
+	vdda-supply = <&vreg_l22a>;
+	status = "okay";
+
+	panel@0 {
+		compatible = "lenovo,tb-j607f-panel";
+		reg = <0>;
+
+		rotation = <180>;
+
+		pp1800-supply = <&vreg_l1e>;
+		avdd-supply = <&lcdb_ldo>;
+		avee-supply = <&lcdb_ncp>;
+		enable-gpios = <&pm6150l_gpios 9 GPIO_ACTIVE_HIGH>;
+
+		port {
+			panel_in: endpoint {
+				remote-endpoint = <&mdss_dsi0_out>;
+			};
+		};
+	};
+};
+
+&mdss_dsi0_out {
+	data-lanes = <0 1 2 3>;
+	remote-endpoint = <&panel_in>;
+};
+
+&mdss_dsi0_phy {
+	vdds-supply = <&vreg_l18a>;
+	status = "okay";
+};
+
+
+/* ---- V2-08 触控：QUPv3_0 SE2 SPI + spidev 探针（Himax HX83102E @ CS1）
+ * 来源：Android 运行态 DT（work/dt-live/soc/spi@888000 + himax_ts@1）：
+ *  - pins gpio45/46/56/57, function qup02（vendor 名）→ 主线 tlmm 也叫 qup02
+ *  - CS=1, spi-max-frequency 10MHz；vendor 用 spi-cpha；irq=gpio22(低有效 + wakeup)，reset=gpio21
+ *  - 先挂 "rohm,dh2228fv"（spidev 官方允许的测试 compatible）供 /bin/touchprobe 探针验证总线；
+ *    等 HX83102E 驱动写好再换真正的 compatible。irq/reset gpio 留给驱动，不在 spidev 节点里。
+ *  - 主线上 sm6350.dtsi 的 se2 只有 i2c@888000（disabled）；这里在其同级加 spi@888000。
+ */
+&tlmm {
+	/* 触控复位 gpio21：fastboot boot 后实测为 in/low（复位被按住）→ HOG 输出高释放 */
+	spi2_default: qup-spi2-default-state {
+		pins = "gpio45", "gpio46", "gpio56", "gpio57";
+		function = "qup02";
+		drive-strength = <6>;
+		bias-disable;
+	};
+
+	spi2_sleep: qup-spi2-sleep-state {
+		pins = "gpio45", "gpio46", "gpio56";
+		function = "gpio";
+		drive-strength = <6>;
+		bias-disable;
+	};
+
+	/* V4-08：照 fp4 wcd_default —— gpio83 output-low（与 reset-gpios ACTIVE_LOW 配合，driver 再拉高释放） */
+	wcd_default: wcd-reset-n-active-state {
+		pins = "gpio83";
+		function = "gpio";
+		drive-strength = <16>;
+		output-low;
+	};
+
+	/* V4-10：cs35l41 ×4 中断脚（amp1..4 = gpio97/93/36/37；vendor: drive 2 + pull-up） */
+	cs35l41_irq_default: cs35l41-irq-state {
+		pins = "gpio97", "gpio93", "gpio36", "gpio37";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-pull-up;
+	};
+
+	/* V4-10：TERT_MI2S_RX（mi2s_2）→ cs35l41 扬声器：gpio72/74(sck/ws) + gpio73(data0)
+	 * 依据 vendor ter_i2s_sck_ws/ter_i2s_data0 active 状态（drive 8 / output-high；data0 vendor drive2） */
+	tert_mi2s_active: tert-mi2s-active-state {
+		pins = "gpio72", "gpio73", "gpio74";
+		function = "mi2s_2";
+		drive-strength = <8>;
+		bias-disable;
+		output-high;
+	};
+};
+
+&qupv3_id_0 {
+	status = "okay";
+
+	spi2: spi@888000 {
+		compatible = "qcom,geni-spi";
+		reg = <0x0 0x00888000 0x0 0x4000>;
+		interrupts = <GIC_SPI 603 IRQ_TYPE_LEVEL_HIGH>;
+		clock-names = "se";
+		clocks = <&gcc GCC_QUPV3_WRAP0_S2_CLK>;
+		pinctrl-names = "default", "sleep";
+		pinctrl-0 = <&spi2_default>;
+		pinctrl-1 = <&spi2_sleep>;
+		interconnects = <&clk_virt MASTER_QUP_CORE_0 0 &clk_virt SLAVE_QUP_CORE_0 0>,
+				<&gem_noc MASTER_AMPSS_M0 0 &config_noc SLAVE_QUP_0 0>;
+		interconnect-names = "qup-core", "qup-config";
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		touch@0 {
+			compatible = "himax,hx83102e-spi";
+			reg = <0>;
+			spi-max-frequency = <10000000>;
+			/* reset: ACTIVE_LOW, gpio21 (物理低=复位)；驱动 probe 时 20ms/50ms 脉冲释放 */
+			reset-gpios = <&tlmm 21 GPIO_ACTIVE_LOW>;
+			/* 触控中断：gpio22，下降沿（vendor: irq=gpio22 低有效+wakeup） */
+			interrupts-extended = <&tlmm 22 IRQ_TYPE_EDGE_FALLING>;
+		};
+	};
+};
+
+
+/* ---- V3-01 背光：QUPv3_1 SE7 I2C (i2c@984000) + sgm-bl@36 (SGM37603/37604)
+ * 来源：Android 运行态 DT（work/dt-live/soc/i2c@984000/sgm-bl@36）：
+ *  - compatible "sgm,sgm-bl", reg 0x36, 总线 400kHz (qcom,clk-freq-out=0x61a80)
+ *  - pins gpio27/gpio28 function qup11 → 主线 sm6350.dtsi 的 qup_i2c7_default 已同款
+ *  - hwen-gpio tlmm49：vendor 驱动不操作，bootloader 已拉高，这里也不碰
+ */
+&qupv3_id_1 {
+	status = "okay";
+};
+
+&i2c7 {
+	status = "okay";
+	clock-frequency = <400000>;
+
+	sgm-bl@36 {
+		compatible = "sgm,sgm-bl";
+		reg = <0x36>;
+	};
+};
+
+/* ---- 噪声清理：ramoops 区域内容无效会刷 "uncorrectable error in header"，禁用节点 */
+&{/reserved-memory/ramoops@ffc00000} {
+	status = "disabled";
+};
+
+
+/* ---- V3-02 电源键/音量键/RTC（suspend 唤醒源）----
+ * 来源：Android 运行态 DT（work/dt-live）：
+ *  - pm6350@0/qcom,power-on@800/pon_1：linux,code 0x74 (KEY_POWER) → 主线 pm6350_pwrkey（默认 enabled）
+ *  - 同 pon_2：linux,code 0x72 (KEY_VOLUMEDOWN) → 主线 pm6350_resin（dtsi 默认 disabled）
+ *  - pmk8350@6/rtc@6100：interrupts <6 0x62 1 RISING> → 主线 pmk8350_rtc（dtsi 默认 disabled）
+ * 注意：pmk8350.dtsi 里的 pon@1300 在本机不存在（vendor DT 无此节点），硬件 PON 在 pm6350（SID0）；
+ * 其子节点 status=disabled，不生效。
+ */
+/* V4-22：音量加键（stock DTBO: pm6350 GPIO2 active-low, KEY_VOLUMEUP, wakeup）
+ * 照 fp4：pinctrl gpio2 normal pull-up input，gpio-keys 读取低有效。
+ */
+&pm6350_gpios {
+	gpio_keys_pin: gpio-keys-state {
+		pins = "gpio2";
+		function = PMIC_GPIO_FUNC_NORMAL;
+		bias-pull-up;
+		input-enable;
+		power-source = <0>;
+	};
+};
+
+/ {
+	gpio-keys {
+		compatible = "gpio-keys";
+		pinctrl-names = "default";
+		pinctrl-0 = <&gpio_keys_pin>;
+
+		key-volume-up {
+			label = "volume_up";
+			linux,code = <KEY_VOLUMEUP>;
+			gpios = <&pm6350_gpios 2 GPIO_ACTIVE_LOW>;
+			wakeup-source;
+			debounce-interval = <15>;
+			linux,can-disable;
+		};
+	};
+};
+
+&pm6350_pwrkey {
+	wakeup-source;
+};
+
+/* V4-01：7.3 fp4 新增禁用 pmk8350_pon；本机硬件 PON 在 pm6350（SID0），pmk8350 只有 RTC，照做 */
+&pmk8350_pon {
+	status = "disabled";
+};
+
+&pm6350_resin {
+	linux,code = <114>;	/* KEY_VOLUMEDOWN（与 vendor pon_2 一致） */
+	wakeup-source;
+	status = "okay";
+};
+
+&pmk8350_rtc {
+	status = "okay";
+};
+
+
+/* ---- V3-03 面板真实供电（替换 3 路 regulator-fixed dummy）
+ * 映射来源：Android 运行态 DT
+ *  - dsi-display-primary vddio-supply -> rpmh-regulator-ldoe1/regulator-pm6150a-l1
+ *  - dsi-display-primary lab-supply   -> pm6150l@5/qcom,lcdb@ec00/ldo
+ *  - dsi-display-primary ibb-supply   -> pm6150l@5/qcom,lcdb@ec00/ncp
+ * lcdb 节点：compatible qcom,qpnp-lcdb-regulator（自写 drivers/regulator/qpnp-lcdb-regulator.c）
+ *  - 驱动 probe 只读 0x46/0x71/0x81/0x41 回读状态，不写寄存器（保持 bootloader 已开状态）；
+ *    仅 regulator_enable/disable/set_voltage 时才写硬件。
+ * vddio：vreg_l1e（pm6150l LDO1）约束改为固定 1.8V，避免 RPMh 选到范围里的别的电压。
+ */
+&vreg_l1e {
+	regulator-min-microvolt = <1800000>;
+	regulator-max-microvolt = <1800000>;
+	/* V3-03 实测：s2idle 下若 unprepare 真把 vddio 拉掉（LCDB 侧 avdd/avee 仍开），
+	 * resume 后 TDDI 显示可重初始化、FW 也能重放，但触控不再出点。
+	 * 在 LCDB 使能/掉电时序完全接管前，vddio 保持常开（内核真控制 1.8V，不关电）。 */
+	regulator-always-on;
+};
+
+&pm6150l_lsid5 {
+	lcdb: lcdb@ec00 {
+		compatible = "qcom,qpnp-lcdb-regulator";
+		reg = <0xec00>;
+		status = "okay";
+
+		lcdb_ldo: ldo {
+			regulator-name = "lcdb_ldo";
+			regulator-min-microvolt = <4000000>;
+			regulator-max-microvolt = <6000000>;
+			regulator-always-on;
+		};
+
+		lcdb_ncp: ncp {
+			regulator-name = "lcdb_ncp";
+			regulator-min-microvolt = <4000000>;
+			regulator-max-microvolt = <6000000>;
+			regulator-always-on;
+		};
+	};
+};
+
+
+/* ---- V3-04 CPU DVFS（qcom-cpufreq-hw）
+ * 背景：qcom-cpufreq-hw probe 里 dev_pm_opp_of_find_icc_paths(cpu0) 因 CPU 节点的
+ * interconnects（gem_noc→clk_virt(EBI) + osm_l3 两条路径）中有 provider 未就绪而一直
+ * -EPROBE_DEFER（osm_l3 驱动在配置里是 =m，不加载）。
+ * V3-04a 实测：把 INTERCONNECT_QCOM_OSM_L3 改 =y 后能过 icc 检查，但一开机就进
+ * Qualcomm CrashDump Mode（疑似 OSM L3 perf_state 写入/该硬件在 OSI 固件下的访问问题）。
+ * → 本版：OSM_L3 保持 =m 不加载，并删除 8 个 CPU 节点的 interconnects（cpu0 无
+ * interconnects 时 of_count_phandle_with_args 返回负值，driver 视为“无 icc 路径”继续），
+ * 让 cpufreq-hw 只做频率调节、不做 icc/L3 带宽投票。
+ * V3-04b 实测：过了 icc 检查，但 DT 的 operating-points-v2 表（opp-peak-kBps 按 2 条 icc 路径写）
+ * 与 0 条 interconnects 不匹配（_read_bw: Mismatch between opp-peak-kBps and paths (2 0)）→
+ * “Invalid opp table in device tree / Domain-0 failed to read LUT”。
+ * → 本版再删 cpu 的 operating-points-v2，让 cpufreq-hw 完全用硬件 LUT 动态建 OPP。
+ */
+&osm_l3 {
+	status = "disabled";
+};
+
+/* V3-04d：临时重新打开 ramoops（v3-01 曾禁用），用于捕获本次 cpufreq 崩溃的 pstore 日志 */
+&{/reserved-memory/ramoops@ffc00000} {
+	status = "okay";
+};
+
+&cpu0 { /delete-property/ interconnects; /delete-property/ operating-points-v2; };
+&cpu1 { /delete-property/ interconnects; /delete-property/ operating-points-v2; };
+&cpu2 { /delete-property/ interconnects; /delete-property/ operating-points-v2; };
+&cpu3 { /delete-property/ interconnects; /delete-property/ operating-points-v2; };
+&cpu4 { /delete-property/ interconnects; /delete-property/ operating-points-v2; };
+&cpu5 { /delete-property/ interconnects; /delete-property/ operating-points-v2; };
+&cpu6 { /delete-property/ interconnects; /delete-property/ operating-points-v2; };
+&cpu7 { /delete-property/ interconnects; /delete-property/ operating-points-v2; };
+
+
+/* ---- V3-05 WiFi：WCN3990（qcom,wcn3990-wifi / ath10k snoc）+ MPSS 引导链
+ * 架构（与主线 QRB2210 相同）：
+ *  1) AP 启 MPSS remoteproc（qcom_q6v5_pas, PAS id 4, modem.mdt 从 UFS firmware_mnt 挂载）
+ *  2) MPSS 固件运行后经 QRTR TFTP 向用户态 tqftpserv 请求 wlanmdsp.mbn（WCN3990 固件）
+ *  3) WLAN 起来后在 QRTR 上提供 WLFW QMI 服务 → ath10k snoc（qmi.c）收到 server_arrive/fw_ready
+ *     → 取 firmware-5.bin/board-2.bin（initramfs 内 ath10k/WCN3990/hw1.0）→ 注册 wlan0
+ * 供电映射（vendor stock DT icnss 节点 phandle 解析 → 主线 pm6350(a)/pm6150l(e) 标签）：
+ *  vdd-cx-mx: pm6350_l4  = vreg_l4a
+ *  vdd-1.8-xo: pm6350_l7 = vreg_l7a
+ *  vdd-1.3-rfa: pm6150a_l2 = vreg_l2e
+ *  vdd-3.3-ch0: pm6150a_l10 = vreg_l10e
+ *  vdd-3.3-ch1: pm6150a_l11 = vreg_l11e
+ * 电压值在 ath10k/snoc.c 里显式 set_voltage（补丁见 work/patch_v305_kernel.py）。
+ * 另：qcom_pd_mapper.c 已补 qcom,lagoon(-mtp) → sm6350_domains（ABL 改写根 compatible）。
+ */
+&mpss {
+	status = "okay";
+	firmware-name = "qcom/lagoon/modem.mdt";
+};
+
+&wifi {
+	status = "okay";
+	vdd-0.8-cx-mx-supply = <&vreg_l4a>;
+	vdd-1.8-xo-supply = <&vreg_l7a>;
+	vdd-1.3-rfa-supply = <&vreg_l2e>;
+	vdd-3.3-ch0-supply = <&vreg_l10e>;
+	vdd-3.3-ch1-supply = <&vreg_l11e>;
+};
+
+
+/* ---- V3-06 rmtfs 共享内存（modem RFS/QMI RMTFS）----
+ * Vendor 运行态：uio0 "rmtfs" map0 addr=0xefd01000 size=0x280000（vendor 动态分配）。
+ * 主线：固定占 0xefd01000..0xf0001000（no-map 从 System RAM 挖出），给
+ * qcom,rmtfs-mem 驱动（CONFIG_QCOM_RMTFS_MEM=y）→ /dev/qcom_rmtfs_mem1 + /sys/class/rmtfs。
+ */
+&{/reserved-memory} {
+	rmtfs_mem: rmtfs@efd01000 {
+		compatible = "qcom,rmtfs-mem";
+		reg = <0x0 0xefd01000 0x0 0x280000>;
+		no-map;
+		qcom,client-id = <1>;
+	};
+};
+
+
+/* ---- V3-10 rmtfs 共享内存权限（修正）----
+ * V3-09 实测：qcom,vmid = <0xF>, <0x2B> → qcom_scm_assign_mem 返回 -22（EINVAL）
+ * （sm6350 这代 TZ 不认 NAV=0x2B）；rmtfs_mem probe 失败 → /dev/qcom_rmtfs_mem1 不存在。
+ * 照同 SoC 的 sm7225-fairphone-fp4.dts：只授 MSS_MSA(0xF)。
+ * 地址/大小保持 vendor 运行态 uio0 map0：0xefd01000 / 0x280000。
+ */
+&rmtfs_mem {
+	qcom,vmid = <0xF>;
+};
+
+
+/* ---- V3-13 WiFi vendor MAC ----
+ * Android 属性 ro.odm.lenovo.wifiaddr = 08:38:e6:5a:e3:61（adb getprop 实测）。
+ * V3-10..V3-12：ath10k 报 "invalid MAC address; choosing random"（随机 fa:94:bc:…）。
+ * 主线 ath10k/core.c: ath10k_core_start_firmware() 调 device_get_mac_address(ar->dev, ar->mac_addr)，
+ * 读 DT 节点 "mac-address"/"local-mac-address"/"address" → 合法即作 perm addr（mac.c 不再随机）。
+ */
+&wifi {
+	local-mac-address = [08 38 e6 5a e3 61];
+};
+
+
+/* ---- V3-20 GPU：Adreno 619（a615 family）+ GMU + zap shader ----
+ * 主线 sm6350.dtsi（sm7225.dtsi include）已带全 gpu@3d00000 / gmu@3d6a000 / adreno_smmu@3d40000 / gpucc@3d90000；
+ * 照 sm7225-fairphone-fp4.dts 只做两件事：&gpu status=okay + &gpu_zap_shader firmware-name。
+ * 固件（取自本机 /vendor/firmware，打入 initramfs /lib/firmware/qcom/）：
+ *  - a619_gmu.bin（a6xx_catalog.c ADRENO_FW_GMU → 驱动请求 qcom/a619_gmu.bin）
+ *  - a630_sqe.fw（ADRENO_FW_SQE → qcom/a630_sqe.fw）
+ *  - a615_zap.mdt + .b00/.b01/.b02（qcom_mdt_load split：请求 qcom/a615_zap.bNN；
+ *    pil_gpu_mem 0x1000 == qcom_mdt_get_size(a615_zap.mdt) 0x1000）
+ * 内核配置 CONFIG_SM_GPUCC_6350 m→y：否则 gpucc 不 probe，adreno_smmu 等 clock/power-domain 超时 -110。
+ */
+&gpu {
+	status = "okay";
+};
+
+&gpu_zap_shader {
+	firmware-name = "qcom/a615_zap.mdt";
+};
+
+
+/* ---- V3-23 电量计：TI bq27541 @ i2c10 (i2c@990000, 0x55) ----
+ * 来源：Android 运行态 DT soc/i2c@990000/bq27xxx-battery@55（compatible ti,bq27541, reg 0x55）；
+ * 引脚 gpio4/gpio5 function qup14，drive-strength 2，bias-pull-up == 主线 qup_i2c10_default。
+ * 主线 i2c-qcom-geni 读 clock-frequency（缺省 100kHz），这里显式给 100kHz。
+ * 驱动 CONFIG_BATTERY_BQ27XXX(_I2C)=y 已在 config-v320；power_supply 名 bq27541-0。
+ */
+&i2c10 {
+	status = "okay";
+	clock-frequency = <100000>;
+
+	fuel-gauge@55 {
+		compatible = "ti,bq27541";
+		reg = <0x55>;
+	};
+};
+
+
+/* ---- V3-26 噪声清理：ramoops 去掉 ecc-size ----
+ * 主线 sm6350.dtsi 的 ramoops 节点带 ecc-size=<16>；本机 ramoops 区内容（Android/ABL 留下）
+ * 与 ECC 不符，每次启动刷 10 条 "uncorrectable error in header" + 5 条 "error in header"。
+ * 删掉 ecc-size 后走无 ECC 路径（旧数据签名不对会静默丢弃重建），pstore 功能保留。
+ */
+&{/reserved-memory/ramoops@ffc00000} {
+	/delete-property/ ecc-size;
+};
+
+
+/* ---- V3-30 充电控制第一步：PM7250B SMB5 只读探针 ----
+ * 依据：vendor live DT soc@0/spmi@c440000/qcom,pm7250b@2 下
+ *   qcom,qpnp-smb5 reg=<0x1000>（CHGR 0x1000 / DCDC 0x1100 / USBIN 0x1300 /
+ *   TYPEC 0x1500 / MISC 0x1600），是 SPMI 上的 SMB5 充电器，不走 ADSP/PMIC GLINK。
+ * 主线（6.19.14）没有 PM7250B SMB5 驱动；本节点绑定本地只读探针
+ *   drivers/power/supply/qcom_smb5.c（compatible "qcom,pm7250b-smb5-probe"），
+ *   仅 regmap_read 打印寄存器并注册只读 power_supply "pm7250b-smb5"，
+ *   不写任何充电寄存器、不改变充电行为。
+ */
+&{/soc@0/spmi@c440000/pmic@2} {
+	charger@1000 {
+		compatible = "qcom,pm7250b-smb5-probe";
+		reg = <0x1000>;
+	};
+};
+
+
+/* ---- V4-02 音频阶段 1：ADSP remoteproc + APR/Q6DSP 枚举 ----
+ * 依据（7.3.9 树 / upstream sm6350.dtsi）：
+ *   - adsp: remoteproc@3000000 "qcom,sm6350-adsp-pas"（默认 disabled）
+ *     clock xo；rpmhpd lcx/lmx；memory-region &pil_adsp_mem；qcom,qmp aoss_qmp；
+ *     smem-states smp2p_adsp_out；子节点 glink-edge(label lpass, remote-pid 2)
+ *     → apr (qcom,apr-v2) → q6core(3) / q6afe(4)+q6afedai+q6afecc / q6asm(7)+dais / q6adm(8)+routing
+ *   - 主线 qcom_q6v5_pas 该资源 firmware_name=adsp.mdt、auto_boot=true
+ *   - 固件：rootfs /lib/firmware/qcom/lagoon -> /mnt/fw/image（vendor sde5），
+ *     内含 adsp.mdt (9268 B) + adsp.b00..b33（合计 17.1 MB）
+ *   - config 变化（work/v338/config-fixups.txt）：QCOM_APR m→y；SOUND/SND/SND_SOC/
+ *     SND_SOC_QCOM/SND_SOC_QDSP6=y（Q6DSP 依赖 QCOM_APR；此前 SOUND 整栈未开）
+ */
+&adsp {
+	status = "okay";
+	firmware-name = "qcom/lagoon/adsp.mdt";
+};
+
+
+/* ---- V4-03 音频阶段 2：最小声卡（复用主线 sm8250.c 机器驱动的 sm7225 数据） ----
+ * 参考：7.3.9 树 sm7225-fairphone-fp4.dts &sound（compatible "fairphone,fp4-sndcard"，sm8250.c
+ * of_match 表 .data="sm7225"；sm6350.dtsi 已有空 &sound 节点，q6asmdai/q6afedai/q6usbdai/q6routing
+ * 标签在 adsp→glink-edge→apr 子树，ADSP 起来后由 APR 总线 probe）。
+ * 本轮只建与 fp4 同构的 FEFE/DPCM 骨架（MultiMedia1 前端 + USB Playback 后端）验证声卡注册/
+ * PCM 设备可见；真实 codec（WCD937x/WSA/SWR）下一阶段接。config 同步开 CONFIG_SOUNDWIRE=y、
+ * CONFIG_SND_SOC_SM8250=y。
+ */
+&sound {
+	compatible = "fairphone,fp4-sndcard";
+	model = "Lenovo TB-J607F";
+
+	mm1-dai-link {
+		link-name = "MultiMedia1";
+
+		cpu {
+			sound-dai = <&q6asmdai MSM_FRONTEND_DAI_MULTIMEDIA1>;
+		};
+	};
+};
+/* ---- V4-04：补 q6asmdai 的 dai@0 子节点 ----
+ * V4-03 实测 q6asm-dai probe 失败 -EINVAL "No dais found in DT": of_q6asm_parse_dai_data
+ * 用 of_get_child_count(dev->of_node) 找前端 DAI，sm6350.dtsi 的 q6asmdai 节点是空的；
+ * 照 fp4 板级做法补 &q6asmdai dai@0 (MSM_FRONTEND_DAI_MULTIMEDIA1)。
+ */
+&q6asmdai {
+	dai@0 {
+		reg = <MSM_FRONTEND_DAI_MULTIMEDIA1>;
+	};
+};
+
+
+/* ---- V4-05：去掉 usb-dai-link ----
+ * V4-04 实测 devices_deferred: "snd-sm8250: USB Playback: codec dai not found" —— usb-dai-link 的
+ * codec 端 q6usbdai 驱动（q6usb.c）需 CONFIG_SND_SOC_USB（未选），组件未注册 → 声卡 probe 无限 defer。
+ * 本轮只留 mm1-dai-link（前端 MultiMedia1，codec=dummy），先让声卡注册成功。
+ */
+
+
+/* ---- V4-06 音频阶段 3：WCD9380 codec + LPASS RX/TX/VA macro + SWR1/SWR2 后端 DAI link ----
+ * 依据（vendor e12 overlay + dt-live 运行态 DT）：
+ *   - 实际启用的是 wcd938x-codec（wcd937x-codec status=disabled），故用主线 qcom,wcd9380-codec；
+ *   - rx-macro@3200000 / tx-macro@3220000 / va-macro@3370000（vendor bolero-cdc 子节点）；
+ *   - rx_swr_master 0x3210000 IRQ GIC_SPI 297；tx_swr_master 0x3230000 IRQ GIC_SPI 296；
+ *   - swr lpi 引脚：rx clk=gpio3 data=gpio4,5；tx clk=gpio0 data=gpio1,2,14
+ *     （pinctrl-sm6350-lpass-lpi.c 的 swr_rx_clk/swr_rx_data/swr_tx_clk/swr_tx_data 功能名）；
+ *   - wcd938x 复位 tlmm gpio83（低有效）；供电 vdd-buck=vreg_l14a、vdd-rxtx/vdd-io=vreg_l11a、
+ *     vdd-mic-bias=vreg_bob（live DT phandle：ldoa14/ldoa11/bob）；
+ *   - 机器驱动用 fairphone,fp4-sndcard（sm8250.c sm7225 数据），后端 DAI link 形态照 sm8250-mtp.dts。
+ */
+
+&lpass_tlmm {
+	rx_swr_active: rx-swr-active-state {
+		clk-pins {
+			pins = "gpio3";
+			function = "swr_rx_clk";
+			drive-strength = <10>;
+			slew-rate = <3>;
+			bias-disable;
+		};
+
+		data-pins {
+			pins = "gpio4", "gpio5";
+			function = "swr_rx_data";
+			drive-strength = <10>;
+			slew-rate = <3>;
+			bias-bus-hold;
+		};
+	};
+
+	tx_swr_active: tx-swr-active-state {
+		clk-pins {
+			pins = "gpio0";
+			function = "swr_tx_clk";
+			drive-strength = <10>;
+			slew-rate = <3>;
+			bias-disable;
+		};
+
+		data-pins {
+			pins = "gpio1", "gpio2", "gpio14";
+			function = "swr_tx_data";
+			drive-strength = <10>;
+			slew-rate = <3>;
+			bias-bus-hold;
+		};
+	};
+};
+
+&soc {
+	vamacro: codec@3370000 {
+		compatible = "qcom,sm8250-lpass-va-macro";
+		reg = <0 0x03370000 0 0x1000>;
+		clocks = <&q6afecc LPASS_CLK_ID_TX_CORE_MCLK LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
+			 <&q6afecc LPASS_HW_MACRO_VOTE LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
+			 <&q6afecc LPASS_HW_DCODEC_VOTE LPASS_CLK_ATTRIBUTE_COUPLE_NO>;
+		clock-names = "mclk", "macro", "dcodec";
+		#clock-cells = <0>;
+		clock-output-names = "fsgen";
+		#sound-dai-cells = <1>;
+	};
+
+	rxmacro: codec@3200000 {
+		compatible = "qcom,sm8250-lpass-rx-macro";
+		reg = <0 0x03200000 0 0x1000>;
+		clocks = <&q6afecc LPASS_CLK_ID_TX_CORE_MCLK LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
+			 <&q6afecc LPASS_CLK_ID_TX_CORE_NPL_MCLK LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
+			 <&q6afecc LPASS_HW_MACRO_VOTE LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
+			 <&q6afecc LPASS_HW_DCODEC_VOTE LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
+			 <&vamacro>;
+		clock-names = "mclk", "npl", "macro", "dcodec", "fsgen";
+		#clock-cells = <0>;
+		clock-output-names = "mclk";
+		#sound-dai-cells = <1>;
+	};
+
+	swr1: soundwire@3210000 {
+		compatible = "qcom,soundwire-v1.5.1";
+		reg = <0 0x03210000 0 0x2000>;
+		interrupts = <GIC_SPI 297 IRQ_TYPE_LEVEL_HIGH>;
+		interrupt-names = "core";
+		clocks = <&rxmacro>;
+		clock-names = "iface";
+		label = "RX";
+		pinctrl-names = "default";
+		pinctrl-0 = <&rx_swr_active>;
+		qcom,din-ports = <0>;
+		qcom,dout-ports = <5>;
+
+		qcom,ports-sinterval-low =	/bits/ 8 <0x03 0x1f 0x1f 0x07 0x00>;
+		qcom,ports-offset1 =		/bits/ 8 <0x00 0x00 0x0b 0x01 0x00>;
+		qcom,ports-offset2 =		/bits/ 8 <0x00 0x00 0x0b 0x00 0x00>;
+		qcom,ports-hstart =		/bits/ 8 <0xff 0x03 0xff 0xff 0xff>;
+		qcom,ports-hstop =		/bits/ 8 <0xff 0x06 0xff 0xff 0xff>;
+		qcom,ports-word-length =	/bits/ 8 <0x01 0x07 0x04 0xff 0xff>;
+		qcom,ports-block-pack-mode =	/bits/ 8 <0xff 0x00 0x01 0xff 0xff>;
+		qcom,ports-lane-control =	/bits/ 8 <0x01 0x00 0x00 0x00 0x00>;
+		qcom,ports-block-group-count =	/bits/ 8 <0xff 0xff 0xff 0xff 0x00>;
+		#sound-dai-cells = <1>;
+		#address-cells = <2>;
+		#size-cells = <0>;
+
+		wcd938x_rx: codec@0,4 {
+			compatible = "sdw20217010d00";
+			reg = <0 4>;
+			qcom,rx-port-mapping = <1 2 3 4 5>;
+		};
+	};
+
+	txmacro: codec@3220000 {
+		compatible = "qcom,sm8250-lpass-tx-macro";
+		reg = <0 0x03220000 0 0x1000>;
+		clocks = <&q6afecc LPASS_CLK_ID_TX_CORE_MCLK LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
+			 <&q6afecc LPASS_CLK_ID_TX_CORE_NPL_MCLK LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
+			 <&q6afecc LPASS_HW_MACRO_VOTE LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
+			 <&q6afecc LPASS_HW_DCODEC_VOTE LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
+			 <&vamacro>;
+		clock-names = "mclk", "npl", "macro", "dcodec", "fsgen";
+		#clock-cells = <0>;
+		clock-output-names = "mclk";
+		#sound-dai-cells = <1>;
+	};
+
+	swr2: soundwire@3230000 {
+		compatible = "qcom,soundwire-v1.5.1";
+		reg = <0 0x03230000 0 0x2000>;
+		interrupts-extended = <&intc GIC_SPI 296 IRQ_TYPE_LEVEL_HIGH>,
+				      <&pdc 144 IRQ_TYPE_LEVEL_HIGH>;
+		interrupt-names = "core", "wakeup";
+		clocks = <&txmacro>;
+		clock-names = "iface";
+		label = "TX";
+		pinctrl-names = "default";
+		pinctrl-0 = <&tx_swr_active>;
+		qcom,din-ports = <5>;
+		qcom,dout-ports = <0>;
+
+		qcom,ports-sinterval-low =	/bits/ 8 <0xff 0x01 0x01 0x03 0x03>;
+		qcom,ports-offset1 =		/bits/ 8 <0xff 0x01 0x00 0x02 0x00>;
+		qcom,ports-offset2 =		/bits/ 8 <0xff 0x00 0x00 0x00 0x00>;
+		qcom,ports-block-pack-mode =	/bits/ 8 <0xff 0xff 0xff 0xff 0xff>;
+		qcom,ports-hstart =		/bits/ 8 <0xff 0xff 0xff 0xff 0xff>;
+		qcom,ports-hstop =		/bits/ 8 <0xff 0xff 0xff 0xff 0xff>;
+		qcom,ports-word-length =	/bits/ 8 <0xff 0xff 0xff 0xff 0xff>;
+		qcom,ports-block-group-count =	/bits/ 8 <0xff 0xff 0xff 0xff 0xff>;
+		qcom,ports-lane-control =	/bits/ 8 <0xff 0x00 0x01 0x00 0x01>;
+		#sound-dai-cells = <1>;
+		#address-cells = <2>;
+		#size-cells = <0>;
+
+		wcd938x_tx: codec@0,3 {
+			compatible = "sdw20217010d00";
+			reg = <0 3>;
+			qcom,tx-port-mapping = <2 3 4 5>;
+		};
+	};
+};
+
+&{/} {
+	wcd938x: audio-codec {
+		compatible = "qcom,wcd9380-codec";
+		pinctrl-names = "default";
+		pinctrl-0 = <&wcd_default>;
+		reset-gpios = <&tlmm 83 GPIO_ACTIVE_LOW>;
+		vdd-buck-supply = <&vreg_l14a>;
+		vdd-rxtx-supply = <&vreg_l11a>;
+		vdd-io-supply = <&vreg_l11a>;
+		vdd-mic-bias-supply = <&vreg_bob>;
+		qcom,micbias1-microvolt = <1800000>;
+		qcom,micbias2-microvolt = <1800000>;
+		qcom,micbias3-microvolt = <1800000>;
+		qcom,micbias4-microvolt = <1800000>;
+		qcom,mbhc-buttons-vthreshold-microvolt = <75000 150000 237000 500000 500000 500000 500000 500000>;
+		qcom,mbhc-headset-vthreshold-microvolt = <1700000>;
+		qcom,mbhc-headphone-vthreshold-microvolt = <50000>;
+		qcom,rx-device = <&wcd938x_rx>;
+		qcom,tx-device = <&wcd938x_tx>;
+		#sound-dai-cells = <1>;
+	};
+};
+
+&sound {
+	/* V4-10：外放 = TERT_MI2S_RX + cs35l41×4（Android 同路径）；
+	 * WCD938x/SWR（耳机/麦）SWR 枚举未通，dai-link 先摘出，另案再议。
+	 */
+	pinctrl-names = "default";
+	pinctrl-0 = <&tert_mi2s_active>;
+
+	cs35l41-dai-link {
+		link-name = "CS35L41 Playback";
+		cpu {
+			sound-dai = <&q6afedai TERTIARY_MI2S_RX>;
+		};
+		platform {
+			sound-dai = <&q6routing>;
+		};
+		codec {
+			sound-dai = <&cs35l41_1 0>, <&cs35l41_2 0>, <&cs35l41_3 0>, <&cs35l41_4 0>;
+		};
+	};
+};
+
+/* ---- V4-10：cs35l41 ×4（i2c0 = i2c@880000 / qup00 gpio0+gpio1，vendor clk-freq-out 1MHz → 用 400k）
+ * vendor 原参数：boost-peak 3500mA(0xdac) / ind 1000nH(0x3e8) / cap 15uF(0xf) / asp-sdout-hiz 3 /
+ *   gpio2-src-select 4 (push-pull INTB) + gpio2-output-enable
+ * reset：gpio86 ACTIVE_HIGH 共享（只有回放链首个 amp 声明；其余不声明 → 共享复位由 amp1 负责）
+ * irq：gpio97/93/36/37 level-low（vendor 用中断控制器嵌套，这里直接由 tlmm 进）
+ */
+&gpi_dma0 {
+	status = "okay";
+};
+
+&i2c0 {
+	status = "okay";
+	clock-frequency = <400000>;
+
+	cs35l41_1: speaker-amp@40 {
+		compatible = "cirrus,cs35l41";
+		sound-name-prefix = "SPK1";
+		reg = <0x40>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&cs35l41_irq_default>;
+		interrupt-parent = <&tlmm>;
+		interrupts = <97 IRQ_TYPE_LEVEL_LOW>;
+		reset-gpios = <&tlmm 86 GPIO_ACTIVE_HIGH>;
+		cirrus,boost-peak-milliamp = <3500>;
+		cirrus,boost-ind-nanohenry = <1000>;
+		cirrus,boost-cap-microfarad = <15>;
+		cirrus,asp-sdout-hiz = <3>;
+		cirrus,gpio2-src-select = <4>;
+		cirrus,gpio2-output-enable;
+		#sound-dai-cells = <1>;
+	};
+
+	cs35l41_2: speaker-amp@41 {
+		compatible = "cirrus,cs35l41";
+		sound-name-prefix = "SPK2";
+		reg = <0x41>;
+		interrupt-parent = <&tlmm>;
+		interrupts = <93 IRQ_TYPE_LEVEL_LOW>;
+		cirrus,boost-peak-milliamp = <3500>;
+		cirrus,boost-ind-nanohenry = <1000>;
+		cirrus,boost-cap-microfarad = <15>;
+		cirrus,asp-sdout-hiz = <3>;
+		cirrus,gpio2-src-select = <4>;
+		cirrus,gpio2-output-enable;
+		#sound-dai-cells = <1>;
+	};
+
+	cs35l41_3: speaker-amp@42 {
+		compatible = "cirrus,cs35l41";
+		sound-name-prefix = "SPK3";
+		reg = <0x42>;
+		interrupt-parent = <&tlmm>;
+		interrupts = <36 IRQ_TYPE_LEVEL_LOW>;
+		cirrus,boost-peak-milliamp = <3500>;
+		cirrus,boost-ind-nanohenry = <1000>;
+		cirrus,boost-cap-microfarad = <15>;
+		cirrus,asp-sdout-hiz = <3>;
+		cirrus,gpio2-src-select = <4>;
+		cirrus,gpio2-output-enable;
+		#sound-dai-cells = <1>;
+	};
+
+	cs35l41_4: speaker-amp@43 {
+		compatible = "cirrus,cs35l41";
+		sound-name-prefix = "SPK4";
+		reg = <0x43>;
+		interrupt-parent = <&tlmm>;
+		interrupts = <37 IRQ_TYPE_LEVEL_LOW>;
+		cirrus,boost-peak-milliamp = <3500>;
+		cirrus,boost-ind-nanohenry = <1000>;
+		cirrus,boost-cap-microfarad = <15>;
+		cirrus,asp-sdout-hiz = <3>;
+		cirrus,gpio2-src-select = <4>;
+		cirrus,gpio2-output-enable;
+		#sound-dai-cells = <1>;
+	};
+};
+
+/* ---- V4-12：q6afe-dai 的 TERTIARY_MI2S_RX 端口要 qcom,sd-lines（照 qrb5165-rb5.dts）---- */
+&q6afedai {
+	dai@20 {
+		reg = <TERTIARY_MI2S_RX>;
+		qcom,sd-lines = <0>;
+	};
+};
+
+/* ---- V4-14 蓝牙：WCN3990（hci_qca serdev on QUPv3_0 SE1 uart1@884000）----
+ * 引脚/电源/swctrl/固件来源见 work/v338/mk_v414_dts.py 头注；模板 sm7225-fairphone-fp4.dts &uart1。
+ */
+&tlmm {
+	qup_uart1_sleep_cts: qup-uart1-sleep-cts-state {
+		pins = "gpio61";
+		function = "gpio";
+		bias-bus-hold;
+	};
+
+	qup_uart1_sleep_rts: qup-uart1-sleep-rts-state {
+		pins = "gpio62";
+		function = "gpio";
+		bias-pull-down;
+	};
+
+	qup_uart1_sleep_tx: qup-uart1-sleep-tx-state {
+		pins = "gpio63";
+		function = "gpio";
+		bias-pull-up;
+	};
+
+	qup_uart1_sleep_rx: qup-uart1-sleep-rx-state {
+		pins = "gpio64";
+		function = "gpio";
+		bias-pull-up;
+	};
+};
+
+&uart1 {
+	/delete-property/ interrupts;
+	interrupts-extended = <&intc GIC_SPI 602 IRQ_TYPE_LEVEL_HIGH>,
+			      <&tlmm 64 IRQ_TYPE_EDGE_FALLING>;
+
+	pinctrl-names = "default", "sleep";
+	pinctrl-1 = <&qup_uart1_sleep_cts>, <&qup_uart1_sleep_rts>,
+		    <&qup_uart1_sleep_tx>, <&qup_uart1_sleep_rx>;
+
+	status = "okay";
+
+	bluetooth {
+		compatible = "qcom,wcn3991-bt";
+
+		vddio-supply = <&vreg_l11a>;
+		vddxo-supply = <&vreg_l7a>;
+		vddrf-supply = <&vreg_l2e>;
+		vddch0-supply = <&vreg_l10e>;
+		swctrl-gpios = <&tlmm 69 GPIO_ACTIVE_HIGH>;
+
+		/* V4-17：DT 提供 BD 地址（little-endian；= Android 08:38:E6:58:E3:61） */
+		local-bd-address = [ 61 e3 58 e6 38 08 ];
+
+		max-speed = <3200000>;
+	};
+};
+
+/* ---- V4-15：qcom_geni_serial 需要 serialN 别名（V4-14 "Invalid line -19" 修复；照 fp4）---- */
+/ {
+	aliases {
+		serial0 = &uart9;
+		serial1 = &uart1;
+	};
+};
+
+/* ---- V4-16：芯片按 WCN3991 协议回 0xFC00（15 字节 cmd-complete），compatible 改 wcn3991-bt ---- */
+
+/* ---- V4-22：补音量加键 gpio-keys（PM6350 GPIO2，active-low，KEY_VOLUMEUP）---- */
+
+/* ---- V4-23：Type-C 端点接线（照 fp4）：dwc3 HS + qmpphy SS -> pm7250b_typec connector ---- */
+&usb_1_dwc3_hs_out {
+	remote-endpoint = <&pm7250b_hs_in>;
+};
+
+&usb_1_qmpphy_out {
+	remote-endpoint = <&pm7250b_ss_in>;
+};
+
+/* ---- V4-23：pm7250b Type-C 口控制器（TCPM，pd-disable 默认 5V）+ OTG 5V VBUS（照 fp4）---- */
+&pm7250b_typec {
+	vdd-pdphy-supply = <&vreg_l3a>;
+
+	status = "okay";
+
+	connector {
+		compatible = "usb-c-connector";
+
+		power-role = "dual";
+		data-role = "dual";
+		self-powered;
+
+		typec-power-opmode = "default";
+		pd-disable;
+
+		vbus-supply = <&usb_vbus_otg>;
+
+		ports {
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			port@0 {
+				reg = <0>;
+				pm7250b_hs_in: endpoint {
+					remote-endpoint = <&usb_1_dwc3_hs_out>;
+				};
+			};
+
+			port@1 {
+				reg = <1>;
+				pm7250b_ss_in: endpoint {
+					remote-endpoint = <&usb_1_qmpphy_out>;
+				};
+			};
+		};
+	};
+};
+
+&pm7250b_vbus {
+	regulator-min-microamp = <500000>;
+	regulator-max-microamp = <1500000>;
+	status = "okay";
+};
+
+/* ---- V4-23：USB OTG（pm7250b_typec）启用，dr_mode=otg；有线数字耳机（USB Audio Class）---- */
+
+/* ---- V4-25：OTG 5V 使能 = TLMM gpio135（vendor otg_en，eGPIO 能力脚，ctl 须 bit12=1）----
+ * 外部 5V boost 的 EN；tcpm host 时 regulator-fixed enable 拉高 gpio135。
+ * &pm7250b_vbus 保留 ok（清 OTG_EN_SRC_CFG 保持 HW=off），但不再作 vbus-supply、不置 OTG_EN。
+ */
+/ {
+	usb_vbus_otg: regulator-usb-vbus-otg {
+		compatible = "regulator-fixed";
+		regulator-name = "usb-vbus-otg";
+		regulator-min-microvolt = <5000000>;
+		regulator-max-microvolt = <5000000>;
+		enable-active-high;
+		gpio = <&tlmm 135 GPIO_ACTIVE_HIGH>;
+	};
+};
+
+/* ---- V4-29 视频硬解/硬编：Venus VPU（SM6350/SM7225 = Iris2-1，VIDEO.VPU.1.2-00036 固件）----
+ * 依赖（7.3.9 树 sm6350.dtsi 自带，无需本文件重建）：
+ *   - videocc@aaf0000 "qcom,sm6350-videocc"（clk 驱动 SM_VIDEOCC_6350=y；gdsc mvsc_gdsc/mvs0_gdsc）
+ *   - pil_video_mem@86a00000（0x500000 no-map；固件 fw_size=0x500000 恰好 == mem_size）
+ *   - rpmhpd OPP 标签 / apps_smmu(0xc00,0x20) / gem_noc/config_noc/mmss_noc/clk_virt
+ * venus 驱动：drivers/media/platform/qcom/venus（V4-29 补丁加 sm6350_res：HFI 6XX + VPU_VERSION_IRIS2_1，
+ *   no_fw_power_ctrl，fwname 默认 qcom/vpu-1.2/venus.mbn）。固件 venus.mdt→venus.mbn + venus.b00..b10,b19
+ *   放 /lib/firmware/qcom/vpu-1.2/（initramfs 内置，rootfs 另放一份）。
+ */
+&videocc {
+	status = "okay";
+};
+
+&soc {
+	venus: video-codec@aa00000 {
+		compatible = "qcom,sm6350-venus";
+		reg = <0x0 0x0aa00000 0x0 0xd0600>;
+		interrupts = <GIC_SPI 174 IRQ_TYPE_LEVEL_HIGH>;
+
+		clocks = <&videocc VIDEO_CC_MVSC_CORE_CLK>,
+			 <&videocc VIDEO_CC_MVSC_CTL_AXI_CLK>,
+			 <&videocc VIDEO_CC_VENUS_AHB_CLK>,
+			 <&videocc VIDEO_CC_MVS0_CORE_CLK>,
+			 <&videocc VIDEO_CC_MVS0_AXI_CLK>;
+		clock-names = "core",
+			      "bus",
+			      "iface",
+			      "vcodec_core",
+			      "vcodec_bus";
+
+		power-domains = <&videocc MVSC_GDSC>,
+				<&videocc MVS0_GDSC>,
+				<&rpmhpd SM6350_CX>;
+		power-domain-names = "venus",
+				     "vcodec0",
+				     "cx";
+		operating-points-v2 = <&venus_opp_table>;
+
+		interconnects = <&gem_noc MASTER_AMPSS_M0 QCOM_ICC_TAG_ACTIVE_ONLY
+				 &config_noc SLAVE_VENUS_CFG QCOM_ICC_TAG_ACTIVE_ONLY>,
+				<&mmss_noc MASTER_VIDEO_P0 QCOM_ICC_TAG_ALWAYS
+				 &clk_virt SLAVE_EBI_CH0 QCOM_ICC_TAG_ALWAYS>;
+		interconnect-names = "cpu-cfg",
+				     "video-mem";
+
+		iommus = <&apps_smmu 0xc00 0x20>;
+		memory-region = <&pil_video_mem>;
+
+		status = "okay";
+
+		venus_opp_table: opp-table {
+			compatible = "operating-points-v2";
+
+			opp-133250000 {
+				opp-hz = /bits/ 64 <133250000>;
+				required-opps = <&rpmhpd_opp_low_svs>;
+			};
+
+			opp-240000000 {
+				opp-hz = /bits/ 64 <240000000>;
+				required-opps = <&rpmhpd_opp_svs>;
+			};
+
+			opp-300000000 {
+				opp-hz = /bits/ 64 <300000000>;
+				required-opps = <&rpmhpd_opp_svs_l1>;
+			};
+
+			opp-380000000 {
+				opp-hz = /bits/ 64 <380000000>;
+				required-opps = <&rpmhpd_opp_nom>;
+			};
+
+			opp-460000000 {
+				opp-hz = /bits/ 64 <460000000>;
+				required-opps = <&rpmhpd_opp_turbo>;
+			};
+		};
+	};
+};
